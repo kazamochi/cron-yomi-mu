@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cron-yomi-mu — cron式を日本語で読む</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+  h1 { font-size: 1.4rem; }
+  input { width: 100%; box-sizing: border-box; font-size: 1.2rem; font-family: ui-monospace, monospace;
+          padding: .6rem .8rem; border: 1px solid #888; border-radius: .5rem; }
+  .presets button { margin: .4rem .4rem 0 0; padding: .3rem .7rem; border-radius: 1rem;
+                    border: 1px solid #888; background: transparent; cursor: pointer; font-family: ui-monospace, monospace; }
+  #desc { font-size: 1.15rem; font-weight: 600; margin: 1.2rem 0 .4rem; }
+  #error { color: #c0392b; margin: 1.2rem 0 .4rem; }
+  ol { font-family: ui-monospace, monospace; }
+  footer { margin-top: 2.5rem; font-size: .85rem; opacity: .75; }
+</style>
+</head>
+<body>
+<h1>cron-yomi-mu</h1>
+<p>cron式（分 時 日 月 曜日）を日本語で説明して、次にいつ実行されるかを表示します。ブラウザの中だけで計算します。</p>
+<input id="expr" value="0 9 * * 1" autocomplete="off" spellcheck="false" aria-label="cron式">
+<div class="presets" id="presets"></div>
+<p id="desc"></p>
+<p id="error"></p>
+<ol id="runs"></ol>
+<footer>
+  対応: <code>*</code> <code>,</code> <code>-</code> <code>/</code> と月名・曜日名（JAN, MON など）。
+  <code>@daily</code> のような別名、秒フィールド、<code>L</code>/<code>W</code>/<code>#</code> には対応していません。
+  日と曜日の両方を指定したときは、標準cronの規則どおり「どちらか一方に合えば実行」として計算します。
+  時刻はこの端末のタイムゾーンです。Made with Muse.
+</footer>
+<script src="cron-yomi-mu.js"></script>
+<script>
+  const exprEl = document.getElementById("expr");
+  const descEl = document.getElementById("desc");
+  const errorEl = document.getElementById("error");
+  const runsEl = document.getElementById("runs");
+  const presets = ["0 9 * * 1", "*/15 * * * *", "30 8 1 * *", "0 0 13 * 5", "0 9 * * MON-FRI"];
+  const presetsEl = document.getElementById("presets");
+  for (const p of presets) {
+    const b = document.createElement("button");
+    b.textContent = p;
+    b.addEventListener("click", () => { exprEl.value = p; render(); });
+    presetsEl.appendChild(b);
+  }
+  function fmt(d) {
+    const pad = (n) => String(n).padStart(2, "0");
+    const dow = "日月火水木金土"[d.getDay()];
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}（${dow}） ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function render() {
+    try {
+      const runs = CronYomiMu.nextRuns(exprEl.value, new Date(), 5);
+      descEl.textContent = CronYomiMu.describe(exprEl.value);
+      errorEl.textContent = runs.length === 0 ? "今後5年以内に実行される時刻がありません（存在しない日付など）。" : "";
+      runsEl.innerHTML = "";
+      for (const r of runs) {
+        const li = document.createElement("li");
+        li.textContent = fmt(r);
+        runsEl.appendChild(li);
+      }
+    } catch (e) {
+      descEl.textContent = "";
+      runsEl.innerHTML = "";
+      errorEl.textContent = e.message;
+    }
+  }
+  exprEl.addEventListener("input", render);
+  render();
+</script>
+</body>
+</html>
